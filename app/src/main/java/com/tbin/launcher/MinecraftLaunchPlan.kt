@@ -145,7 +145,7 @@ class MinecraftLaunchPlanBuilder(
     }
 
     private fun tokenizeLegacyArguments(input: String): List<String> =
-        Regex("""[^\s"]+|"[^"]*"""").findAll(input)
+        Regex("""[^\s"]+|"[^"]*""").findAll(input)
             .map { it.value.removeSurrounding("\"") }
             .toList()
 }
