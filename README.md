@@ -56,3 +56,16 @@ Open in Android Studio with JDK 17, or run `./gradlew assembleDebug`.
 - Runtime project source and its license notices remain with the downloaded runtime distribution.
 - Amethyst-Android is an LGPL-3.0 project and was used as a technical reference for Android runtime architecture; this milestone does not copy its launcher source files. See <https://github.com/AngelAuraMC/Amethyst-Android>.
 - Mojang game files are downloaded from Mojang metadata and official asset/library hosts only.
+
+
+## M7 — Device diagnostics (0.5.0)
+
+- On-device Android/ABI, memory, storage, Java runtime, native-library and input-device diagnostics.
+- Plain-text report export through Android Sharesheet after explicit user action.
+- Compiler fixes use an Activity-owned coroutine scope and explicit input-device iteration.
+
+## M8 — Launch readiness preflight (0.6.0)
+
+- Checks Java/JVM, Android natives, engine readiness and Minecraft data folders.
+- Diagnostic only: it does not start Minecraft while Android LWJGL/GLFW and native JVM bootstrap are missing.
+- A playable release still requires a compatible Android GLFW/LWJGL bridge, native JVM bootstrap, Android game surface/input integration, and verified world load/save on ARM64 hardware.

@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
                             onClick = { startActivity(Intent(this@MainActivity, DeviceDiagnosticsActivity::class.java)) },
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
                         ) { Text("M7 DEVICE DIAGNOSTICS", fontSize = 11.sp, letterSpacing = 1.sp) }
+                        OutlinedButton(onClick = { startActivity(Intent(this@MainActivity, LaunchReadinessActivity::class.java)) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("M8 LAUNCH READINESS", fontSize = 11.sp, letterSpacing = 1.sp) }
                         Spacer(Modifier.weight(1f))
                         Text("BUILD 0.5.0 • M7 DEVICE DIAGNOSTICS • ARM64", color = Muted, fontSize = 10.sp)
                     }

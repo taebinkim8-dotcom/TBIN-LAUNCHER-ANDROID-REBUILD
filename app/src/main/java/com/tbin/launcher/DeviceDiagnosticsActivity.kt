@@ -15,7 +15,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -28,6 +30,7 @@ class DeviceDiagnosticsActivity : Activity() {
     private lateinit var reportView: TextView
     private lateinit var statusView: TextView
     private var latestReport: String = ""
+    private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,7 +98,7 @@ class DeviceDiagnosticsActivity : Activity() {
 
     private fun scan() {
         statusView.text = "Scanning Android, ABI, runtime, process, memory, storage and input devices…"
-        lifecycleScope.launch {
+        screenScope.launch {
             val result = withContext(Dispatchers.IO) { collectReport() }
             latestReport = result
             reportView.text = result
@@ -110,15 +113,15 @@ class DeviceDiagnosticsActivity : Activity() {
         val stat = StatFs(filesDir.absolutePath)
         val freeBytes = stat.availableBytes
         val totalBytes = stat.totalBytes
-        val inputNames = android.view.InputDevice.getDeviceIds().mapNotNull { id ->
-            android.view.InputDevice.getDevice(id)?.let { device ->
-                val kinds = buildList {
-                    if ((device.sources and android.view.InputDevice.SOURCE_KEYBOARD) != 0) add("keyboard")
-                    if ((device.sources and android.view.InputDevice.SOURCE_MOUSE) != 0) add("mouse")
-                    if ((device.sources and android.view.InputDevice.SOURCE_TOUCHSCREEN) != 0) add("touchscreen")
-                    if ((device.sources and android.view.InputDevice.SOURCE_GAMEPAD) != 0) add("gamepad")
-                }
-                "${device.name} [${kinds.joinToString(", ").ifBlank { "other" }}]"
+        val inputNames: List<String> = buildList {
+            for (id: Int in android.view.InputDevice.getDeviceIds()) {
+                val device = android.view.InputDevice.getDevice(id) ?: continue
+                val kinds = mutableListOf<String>()
+                if ((device.sources and android.view.InputDevice.SOURCE_KEYBOARD) != 0) kinds.add("keyboard")
+                if ((device.sources and android.view.InputDevice.SOURCE_MOUSE) != 0) kinds.add("mouse")
+                if ((device.sources and android.view.InputDevice.SOURCE_TOUCHSCREEN) != 0) kinds.add("touchscreen")
+                if ((device.sources and android.view.InputDevice.SOURCE_GAMEPAD) != 0) kinds.add("gamepad")
+                add("${device.name} [${kinds.joinToString(", ").ifBlank { "other" }}]")
             }
         }
         val javaCheck = runtime?.javaExecutable?.let { executable -> probeJava(executable) } ?: "SKIPPED: Java executable missing or not executable"
@@ -190,6 +193,11 @@ class DeviceDiagnosticsActivity : Activity() {
         var index = -1
         do { value /= 1024.0; index++ } while (value >= 1024 && index < units.lastIndex)
         return String.format(Locale.US, "%.2f %s", value, units[index])
+    }
+
+    override fun onDestroy() {
+        screenScope.cancel()
+        super.onDestroy()
     }
 
     private fun exportReport() {
