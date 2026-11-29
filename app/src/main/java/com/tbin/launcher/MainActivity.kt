@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val catalog = MojangVersionCatalog()
         val profileStore = OfflineProfileStore(applicationContext)
+        val installer = MinecraftInstaller(applicationContext)
         setContent {
             var versions by remember { mutableStateOf<List<GameVersion>>(emptyList()) }
             var selectedVersion by remember { mutableStateOf("1.21.1") }
@@ -113,12 +114,40 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        var installRunning by remember { mutableStateOf(false) }
+                        var installProgress by remember { mutableStateOf<InstallProgress?>(null) }
                         Button(
-                            onClick = { status = "Chưa thể khởi chạy: cần Java Runtime, xác thực phù hợp và engine." },
-                            enabled = false,
+                            onClick = {
+                                installRunning = true
+                                installProgress = null
+                                status = "Đang chuẩn bị cài Minecraft $selectedVersion…"
+                                lifecycleScope.launch {
+                                    runCatching {
+                                        installer.install(selectedVersion) { p -> installProgress = p }
+                                    }.onSuccess {
+                                        status = "Đã tải xong client, thư viện và assets cho ${it.versionId}. Java Runtime và engine vẫn chưa có."
+                                    }.onFailure {
+                                        status = "Cài đặt lỗi: ${it.message}"
+                                    }
+                                    installRunning = false
+                                }
+                            },
+                            enabled = !installRunning,
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Crimson)
-                        ) { Text("PLAY", fontWeight = FontWeight.Black, letterSpacing = 2.sp) }
+                        ) { Text(if (installRunning) "INSTALLING…" else "INSTALL GAME", fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
+                        if (installRunning) {
+                            LinearProgressIndicator(
+                                progress = { installProgress?.fraction ?: 0f },
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            )
+                            Text(
+                                installProgress?.let { "${it.phase}: ${it.completed}/${it.total} • ${it.currentFile}" } ?: "Đang tải metadata Mojang…",
+                                color = Muted,
+                                fontSize = 10.sp
+                            )
+                        }
+                        Text("PLAY sẽ mở khi Java Runtime và engine được tích hợp.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
                         Text("Engine Minecraft chưa tích hợp", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
