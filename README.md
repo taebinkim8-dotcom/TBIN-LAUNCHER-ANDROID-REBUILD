@@ -2,35 +2,19 @@
 
 Independent Android Minecraft Java launcher rebuild.
 
-## Current status
+## Implemented
+- Landscape-only crimson/dark Compose launcher UI.
+- Fetches the official Mojang version manifest over HTTPS.
+- Persistent local offline profiles: create, select, and delete.
+- Minecraft-style offline UUID generation from the selected nickname.
+- Username validation (3–16 ASCII letters, digits, underscore).
+- GitHub Actions debug APK build workflow.
 
-This repository is an active implementation, **not yet a playable launcher**.
+## Offline profile limitations
+Offline profiles are local nicknames only. They do not authenticate a Microsoft account, prove Minecraft ownership, grant online multiplayer access, or bypass server authentication. They are intended for local/offline use and development testing. Online play requires legitimate Microsoft authentication and the required game entitlement.
 
-Implemented in the first foundation commit:
-- Android Kotlin + Jetpack Compose project
-- Landscape-only split-pane crimson/dark launcher UI
-- Fetches the official Mojang version manifest over HTTPS
-- Version selector populated from Mojang metadata
-- Gradle build workflow
+## Not yet playable
+The full game installer, ARM64 Java runtime, libraries/assets downloader, native extraction, Microsoft authentication, JVM launch engine, graphics bridge and in-game touch controls are not yet implemented. The PLAY action remains disabled until those components exist.
 
-Not implemented yet:
-- Version JSON, client, libraries and assets installer
-- ARM64 Java runtime provisioning and native extraction
-- Microsoft account authentication / entitlement checks
-- JVM launch orchestration and graphics bridge
-- In-game touch controls and controller editor
-
-## Build
-
-Requires JDK 17 and Gradle 8.9:
-```bash
-gradle assembleDebug
-```
-
-## Authentication policy
-
-The launcher will support legitimate Microsoft authentication for users who own Minecraft Java Edition. It will not bypass paid entitlements or impersonate Microsoft accounts. An offline local profile may be provided for local development/testing, without online authentication or entitlement bypass.
-
-## Download efficiency goals
-
-The installer will use a persistent cache, skip files already matching their expected SHA-1 and size, download to temporary files before atomic rename, stream files without loading them into RAM, and limit parallel downloads to a configurable small number.
+## Download efficiency design
+The upcoming installer is designed to stream files to disk, reuse verified cached files, verify Mojang SHA-1/size metadata, atomically rename completed downloads, and cap concurrent downloads to reduce RAM pressure.

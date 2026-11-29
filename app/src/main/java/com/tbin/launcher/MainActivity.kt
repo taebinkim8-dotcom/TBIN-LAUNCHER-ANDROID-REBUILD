@@ -4,10 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -31,11 +28,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val catalog = MojangVersionCatalog()
+        val profileStore = OfflineProfileStore(applicationContext)
         setContent {
             var versions by remember { mutableStateOf<List<GameVersion>>(emptyList()) }
-            var selected by remember { mutableStateOf("1.21.1") }
+            var selectedVersion by remember { mutableStateOf("1.21.1") }
             var status by remember { mutableStateOf("Sẵn sàng") }
             var loading by remember { mutableStateOf(false) }
+            var profiles by remember { mutableStateOf(profileStore.all()) }
+            var activeProfile by remember { mutableStateOf(profileStore.selected()) }
+            var profileDialog by remember { mutableStateOf(false) }
+            var newUsername by remember { mutableStateOf("") }
+            var profileError by remember { mutableStateOf<String?>(null) }
+
             LaunchedEffect(Unit) {
                 loading = true
                 runCatching { catalog.load() }
@@ -43,95 +47,144 @@ class MainActivity : ComponentActivity() {
                     .onFailure { status = "Không tải được danh sách: ${it.message}" }
                 loading = false
             }
-            LauncherScreen(
-                versions = versions,
-                selected = selected,
-                status = status,
-                loading = loading,
-                onSelect = { selected = it },
-                onRefresh = {
-                    lifecycleScope.launch {
-                        loading = true
-                        runCatching { catalog.load(force = true) }
-                            .onSuccess { versions = it; status = "Đã cập nhật danh sách phiên bản" }
-                            .onFailure { status = "Lỗi mạng: ${it.message}" }
-                        loading = false
-                    }
-                }
-            )
-        }
-    }
-}
 
-@Composable
-private fun LauncherScreen(
-    versions: List<GameVersion>,
-    selected: String,
-    status: String,
-    loading: Boolean,
-    onSelect: (String) -> Unit,
-    onRefresh: () -> Unit
-) {
-    MaterialTheme(colorScheme = darkColorScheme(
-        background = Bg, surface = Panel, primary = Crimson,
-        onBackground = Color.White, onSurface = Color.White
-    )) {
-        Row(Modifier.fillMaxSize().background(Bg).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column(Modifier.weight(2.1f).fillMaxHeight()) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
-                    Text("TBIN", color = Crimson, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                    Text("-LAUNCHER", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onRefresh, enabled = !loading) { Icon(Icons.Default.Refresh, "Refresh") }
-                    Icon(Icons.Default.Settings, "Settings", tint = Color.White, modifier = Modifier.padding(10.dp))
-                }
-                MenuTile(Icons.Default.Info, "Giới thiệu TBIN-LAUNCHER", "Launcher Minecraft Java cho Android")
-                MenuTile(Icons.Default.Gamepad, "Quản lý điều khiển", "Bố cục cảm ứng sẽ được cấu hình trong game")
-                MenuTile(Icons.Default.Folder, "Thư mục game", "Lưu dữ liệu trong bộ nhớ riêng của ứng dụng")
-                MenuTile(Icons.Default.Download, "Tải dữ liệu Minecraft", status)
-                MenuTile(Icons.Default.Terminal, "Nhật ký", "Theo dõi tải xuống và quá trình khởi chạy")
-                Spacer(Modifier.weight(1f))
-                Text("BUILD 0.1.0 • ANDROID • ARM64 TARGET", color = Muted, fontSize = 10.sp)
-            }
-            VerticalDivider(color = Color(0xFF303030), modifier = Modifier.fillMaxHeight())
-            Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.size(72.dp).background(Panel, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Person, null, tint = Crimson, modifier = Modifier.size(42.dp))
-                }
-                Text("Player", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                Text("Chế độ hồ sơ: chưa đăng nhập", color = Muted, fontSize = 12.sp)
-                Spacer(Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Grass, null, tint = Crimson)
-                    Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Phiên bản Minecraft", fontWeight = FontWeight.SemiBold)
-                        Text(selected, color = Muted, fontSize = 13.sp)
-                    }
-                    IconButton(onClick = onRefresh) { Icon(Icons.Default.Settings, "Version settings") }
-                }
-                var expanded by remember { mutableStateOf(false) }
-                Box {
-                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("CHỌN PHIÊN BẢN")
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        versions.take(80).forEach { v ->
-                            DropdownMenuItem(
-                                text = { Text("${v.id}  •  ${v.type}") },
-                                onClick = { onSelect(v.id); expanded = false }
-                            )
+            MaterialTheme(colorScheme = darkColorScheme(
+                background = Bg, surface = Panel, primary = Crimson,
+                onBackground = Color.White, onSurface = Color.White
+            )) {
+                Row(Modifier.fillMaxSize().background(Bg).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(2.1f).fillMaxHeight()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
+                            Text("TBIN", color = Crimson, fontSize = 28.sp, fontWeight = FontWeight.Black)
+                            Text("-LAUNCHER", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = {
+                                lifecycleScope.launch {
+                                    loading = true
+                                    runCatching { catalog.load(force = true) }
+                                        .onSuccess { versions = it; status = "Đã cập nhật danh sách phiên bản" }
+                                        .onFailure { status = "Lỗi mạng: ${it.message}" }
+                                    loading = false
+                                }
+                            }, enabled = !loading) { Icon(Icons.Default.Refresh, "Refresh") }
+                            Icon(Icons.Default.Settings, "Settings", tint = Color.White, modifier = Modifier.padding(10.dp))
                         }
+                        MenuTile(Icons.Default.Info, "Giới thiệu TBIN-LAUNCHER", "Launcher Minecraft Java cho Android")
+                        MenuTile(Icons.Default.Gamepad, "Quản lý điều khiển", "Bố cục cảm ứng sẽ được cấu hình trong game")
+                        MenuTile(Icons.Default.Folder, "Thư mục game", "Dữ liệu lưu trong bộ nhớ riêng ứng dụng")
+                        MenuTile(Icons.Default.Download, "Tải dữ liệu Minecraft", status)
+                        MenuTile(Icons.Default.Terminal, "Nhật ký", "Theo dõi tải xuống và quá trình khởi chạy")
+                        Spacer(Modifier.weight(1f))
+                        Text("BUILD 0.2.0 • OFFLINE PROFILES", color = Muted, fontSize = 10.sp)
+                    }
+                    VerticalDivider(color = Color(0xFF303030), modifier = Modifier.fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(Modifier.size(72.dp).background(Panel, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                            Text(activeProfile?.username?.take(1)?.uppercase() ?: "?", color = Crimson, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                        }
+                        Text(activeProfile?.username ?: "Chưa có hồ sơ", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                        Text("Tài khoản ngoại tuyến", color = Muted, fontSize = 12.sp)
+                        TextButton(onClick = { profileDialog = true; profileError = null }) {
+                            Icon(Icons.Default.ManageAccounts, null, tint = Crimson)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Quản lý hồ sơ")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Grass, null, tint = Crimson)
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Phiên bản Minecraft", fontWeight = FontWeight.SemiBold)
+                                Text(selectedVersion, color = Muted, fontSize = 13.sp)
+                            }
+                        }
+                        var expanded by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("CHỌN PHIÊN BẢN")
+                            }
+                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                versions.take(100).forEach { v ->
+                                    DropdownMenuItem(
+                                        text = { Text("${v.id} • ${v.type}") },
+                                        onClick = { selectedVersion = v.id; expanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        Button(
+                            onClick = { status = "Chưa thể khởi chạy: cần Java Runtime, xác thực phù hợp và engine." },
+                            enabled = false,
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Crimson)
+                        ) { Text("PLAY", fontWeight = FontWeight.Black, letterSpacing = 2.sp) }
+                        Text("Engine Minecraft chưa tích hợp", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
-                Button(
-                    onClick = { /* Launch is intentionally disabled until runtime/auth/native engine is integrated. */ },
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Crimson)
-                ) { Text("PLAY", fontWeight = FontWeight.Black, letterSpacing = 2.sp) }
-                Text("Chưa bật: cần tích hợp runtime và engine", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+
+            if (profileDialog) {
+                AlertDialog(
+                    onDismissRequest = { profileDialog = false },
+                    title = { Text("Hồ sơ ngoại tuyến") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Tạo nickname local để chơi đơn hoặc kiểm thử. Hồ sơ này không xác thực Microsoft, không cấp quyền sở hữu game và không dùng để vượt xác thực máy chủ online.", color = Muted, fontSize = 12.sp)
+                            OutlinedTextField(
+                                value = newUsername,
+                                onValueChange = { newUsername = it; profileError = null },
+                                label = { Text("Tên người chơi (3–16 ký tự)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            profileError?.let { Text(it, color = Color(0xFFFF7777), fontSize = 12.sp) }
+                            Text("Hồ sơ trên thiết bị", fontWeight = FontWeight.Bold)
+                            if (profiles.isEmpty()) Text("Chưa có hồ sơ nào.", color = Muted)
+                            profiles.forEach { profile ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = activeProfile?.id == profile.id,
+                                        onClick = {
+                                            profileStore.select(profile.id)
+                                            activeProfile = profile
+                                        }
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(profile.username, fontWeight = FontWeight.SemiBold)
+                                        Text("UUID: ${profile.uuid.take(18)}…", color = Muted, fontSize = 9.sp)
+                                    }
+                                    IconButton(onClick = {
+                                        runCatching { profileStore.delete(profile.id) }
+                                            .onSuccess {
+                                                profiles = profileStore.all()
+                                                activeProfile = profileStore.selected()
+                                            }
+                                            .onFailure { profileError = it.message }
+                                    }) { Icon(Icons.Default.Delete, "Xóa hồ sơ", tint = Color(0xFFFF7777)) }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            runCatching { profileStore.create(newUsername) }
+                                .onSuccess {
+                                    profiles = profileStore.all()
+                                    activeProfile = it
+                                    newUsername = ""
+                                    profileError = null
+                                }
+                                .onFailure { profileError = it.message ?: "Không thể tạo hồ sơ." }
+                        }) { Text("TẠO HỒ SƠ", color = Crimson) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { profileDialog = false }) { Text("ĐÓNG") }
+                    },
+                    containerColor = Panel,
+                    titleContentColor = Color.White,
+                    textContentColor = Color.White
+                )
             }
         }
     }
