@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         val installer = MinecraftInstaller(applicationContext)
         setContent {
             var versions by remember { mutableStateOf<List<GameVersion>>(emptyList()) }
-            var selectedVersion by remember { mutableStateOf("1.21.1") }
+            var selectedVersion by remember { mutableStateOf("") }
             var status by remember { mutableStateOf("Sẵn sàng") }
             var loading by remember { mutableStateOf(false) }
             var profiles by remember { mutableStateOf(profileStore.all()) }
@@ -44,7 +44,13 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 loading = true
                 runCatching { catalog.load() }
-                    .onSuccess { versions = it; status = "Đã tải ${it.size} phiên bản từ Mojang" }
+                    .onSuccess {
+                        versions = it
+                        selectedVersion = it.firstOrNull { version ->
+                            version.type == "release" && (version.id == "1.21" || version.id.startsWith("1.21."))
+                        }?.id ?: ""
+                        status = "Đã tải ${it.size} phiên bản từ Mojang"
+                    }
                     .onFailure { status = "Không tải được danh sách: ${it.message}" }
                 loading = false
             }
@@ -63,7 +69,13 @@ class MainActivity : ComponentActivity() {
                                 lifecycleScope.launch {
                                     loading = true
                                     runCatching { catalog.load(force = true) }
-                                        .onSuccess { versions = it; status = "Đã cập nhật danh sách phiên bản" }
+                                        .onSuccess {
+                                            versions = it
+                                            selectedVersion = it.firstOrNull { version ->
+                                                version.type == "release" && (version.id == "1.21" || version.id.startsWith("1.21."))
+                                            }?.id ?: selectedVersion
+                                            status = "Đã cập nhật danh sách phiên bản"
+                                        }
                                         .onFailure { status = "Lỗi mạng: ${it.message}" }
                                     loading = false
                                 }
@@ -76,7 +88,7 @@ class MainActivity : ComponentActivity() {
                         MenuTile(Icons.Default.Download, "Tải dữ liệu Minecraft", status)
                         MenuTile(Icons.Default.Terminal, "Nhật ký", "Theo dõi tải xuống và quá trình khởi chạy")
                         Spacer(Modifier.weight(1f))
-                        Text("BUILD 0.2.0 • OFFLINE PROFILES", color = Muted, fontSize = 10.sp)
+                        Text("BUILD 0.3.0 • OFFLINE PROFILES", color = Muted, fontSize = 10.sp)
                     }
                     VerticalDivider(color = Color(0xFF303030), modifier = Modifier.fillMaxHeight())
                     Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -97,7 +109,7 @@ class MainActivity : ComponentActivity() {
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Phiên bản Minecraft", fontWeight = FontWeight.SemiBold)
-                                Text(selectedVersion, color = Muted, fontSize = 13.sp)
+                                Text(selectedVersion.ifBlank { "Đang tải danh sách phiên bản…" }, color = Muted, fontSize = 13.sp)
                             }
                         }
                         var expanded by remember { mutableStateOf(false) }
@@ -106,7 +118,9 @@ class MainActivity : ComponentActivity() {
                                 Text("CHỌN PHIÊN BẢN")
                             }
                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                versions.take(100).forEach { v ->
+                                versions.filter { v ->
+                                    v.type == "snapshot" || (v.type == "release" && (v.id == "1.21" || v.id.startsWith("1.21.")))
+                                }.forEach { v ->
                                     DropdownMenuItem(
                                         text = { Text("${v.id} • ${v.type}") },
                                         onClick = { selectedVersion = v.id; expanded = false }
@@ -132,10 +146,10 @@ class MainActivity : ComponentActivity() {
                                     installRunning = false
                                 }
                             },
-                            enabled = !installRunning,
+                            enabled = !installRunning && selectedVersion.isNotBlank(),
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Crimson)
-                        ) { Text(if (installRunning) "INSTALLING…" else "INSTALL GAME", fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
+                        ) { Text(if (installRunning) "DOWNLOADING…" else "DOWNLOAD GAME FILES", fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
                         if (installRunning) {
                             LinearProgressIndicator(
                                 progress = { installProgress?.fraction ?: 0f },

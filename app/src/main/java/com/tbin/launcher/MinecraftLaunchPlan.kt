@@ -24,8 +24,8 @@ data class MinecraftLaunchPlan(
 
 class MinecraftLaunchPlanBuilder(
     private val gameRoot: File,
-    private val launcherName: String = "TBIN-LAUNCHER",
-    private val launcherVersion: String = "0.2.0"
+    private val launcherName: String = "TBIN Launcher",
+    private val launcherVersion: String = "0.3.0"
 ) {
     fun build(
         versionId: String,
@@ -37,6 +37,7 @@ class MinecraftLaunchPlanBuilder(
         width: Int = 1280,
         height: Int = 720
     ): MinecraftLaunchPlan {
+        require(versionId.matches(Regex("^[A-Za-z0-9._-]{1,64}$")) && versionId != "." && versionId != ".." && !versionId.contains("..")) { "Invalid version ID" }
         require(playerName.matches(Regex("^[A-Za-z0-9_]{3,16}$"))) { "Invalid player name" }
         require(playerUuid.isNotBlank()) { "Player UUID is required" }
         require(width in 320..7680 && height in 240..4320) { "Invalid game resolution" }
@@ -49,7 +50,7 @@ class MinecraftLaunchPlanBuilder(
         val libraries = metadata.optJSONArray("libraries") ?: JSONArray()
         for (i in 0 until libraries.length()) {
             val library = libraries.getJSONObject(i)
-            if (!isAllowed(library.optJSONArray("rules"))) continue
+            if (!MojangLibraryRules.isAllowed(library.optJSONArray("rules"))) continue
             val artifact = library.optJSONObject("downloads")?.optJSONObject("artifact") ?: continue
             val relativePath = artifact.optString("path")
             if (relativePath.isBlank() || relativePath.startsWith("/") ||
@@ -123,31 +124,18 @@ class MinecraftLaunchPlanBuilder(
             when (val value = array.get(i)) {
                 is String -> output += substitute(value, replacements)
                 is JSONObject -> {
-                    if (!isAllowed(value.optJSONArray("rules"))) continue
-                    val values = value.optJSONArray("value") ?: continue
-                    for (j in 0 until values.length()) {
-                        val item = values.optString(j)
-                        if (item.isNotEmpty()) output += substitute(item, replacements)
+                    if (!MojangLibraryRules.isAllowed(value.optJSONArray("rules"))) continue
+                    when (val argumentValue = value.opt("value")) {
+                        is String -> if (argumentValue.isNotEmpty()) output += substitute(argumentValue, replacements)
+                        is JSONArray -> for (j in 0 until argumentValue.length()) {
+                            val item = argumentValue.optString(j)
+                            if (item.isNotEmpty()) output += substitute(item, replacements)
+                        }
                     }
                 }
             }
         }
         return output
-    }
-
-    private fun isAllowed(rules: JSONArray?): Boolean {
-        if (rules == null) return true
-        var allowed = false
-        for (i in 0 until rules.length()) {
-            val rule = rules.optJSONObject(i) ?: continue
-            val os = rule.optJSONObject("os")
-            // This resolver only selects metadata rules that are not desktop-OS-specific.
-            // Native classifier and Android compatibility selection are handled separately.
-            val osName = os?.optString("name")
-            val matches = osName == null || osName == "linux" || osName == "android"
-            if (matches) allowed = rule.optString("action") == "allow"
-        }
-        return allowed
     }
 
     private fun substitute(input: String, replacements: Map<String, String>): String {
@@ -157,7 +145,7 @@ class MinecraftLaunchPlanBuilder(
     }
 
     private fun tokenizeLegacyArguments(input: String): List<String> =
-        Regex("""(?:[^s"]+|"[^"]*")+""").findAll(input)
+        Regex("""[^\s"]+|"[^"]*"""").findAll(input)
             .map { it.value.removeSurrounding("\"") }
             .toList()
 }
