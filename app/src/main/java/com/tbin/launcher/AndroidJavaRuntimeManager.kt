@@ -10,7 +10,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.tukaani.xz.XZCompressorInputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -90,6 +90,10 @@ class AndroidJavaRuntimeManager(context: Context) {
         }
         try {
             val status = connection.responseCode
+            if (status == 416 && offset > 0L) {
+                temp.delete()
+                throw IOException("The runtime server rejected the partial download. The partial file was discarded; retry.")
+            }
             val finalUrl = connection.url
             check(finalUrl.protocol == "https" && finalUrl.host.lowercase() in ALLOWED_HOSTS) { "Runtime download redirected to an untrusted host." }
             check(status == 200 || status == 206) { "Runtime download HTTP $status." }
