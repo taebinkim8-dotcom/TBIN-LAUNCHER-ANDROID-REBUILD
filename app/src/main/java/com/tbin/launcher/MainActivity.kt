@@ -144,8 +144,12 @@ class MainActivity : ComponentActivity() {
                             ) { Text("OPENGL TEST", fontSize = 10.sp) }
                         }
                         Text(jvmMessage, color = Muted, fontSize = 10.sp, maxLines = 2)
+                        OutlinedButton(
+                            onClick = { startActivity(Intent(this@MainActivity, DeviceDiagnosticsActivity::class.java)) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                        ) { Text("M7 DEVICE DIAGNOSTICS", fontSize = 11.sp, letterSpacing = 1.sp) }
                         Spacer(Modifier.weight(1f))
-                        Text("BUILD 0.4.0 • JAVA 21 ARM64 • GLES3 TEST", color = Muted, fontSize = 10.sp)
+                        Text("BUILD 0.5.0 • M7 DEVICE DIAGNOSTICS • ARM64", color = Muted, fontSize = 10.sp)
                     }
                     VerticalDivider(color = Color(0xFF303030), modifier = Modifier.fillMaxHeight())
                     Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
