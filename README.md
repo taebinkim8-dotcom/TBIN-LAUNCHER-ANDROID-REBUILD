@@ -3,18 +3,21 @@
 Independent Android Minecraft Java launcher rebuild.
 
 ## Implemented
-- Landscape-only crimson/dark Compose launcher UI.
+- Landscape crimson/dark Compose launcher UI.
 - Official Mojang version manifest retrieval and version selection.
-- Persistent local offline profiles: create, select and delete.
-- Metadata-driven download of vanilla client JAR, library artifacts and asset objects.
-- Streaming downloads to app-private storage, maximum three simultaneous transfers, temporary files, SHA-1/size verification and reuse of verified cache.
-- GitHub Actions debug APK build workflow.
+- Persistent local offline nickname profiles.
+- Metadata-driven vanilla client JAR, library artifact and asset downloads with streaming, bounded concurrency, temporary files, SHA-1/size checks and verified-cache reuse.
+- Vanilla JVM classpath and argument-plan generation.
+- Android runtime preflight diagnostics for ARM64, Java executable, `libjvm.so` and LWJGL native files.
+- GitHub Actions debug APK build.
 
 ## Offline profiles
-Offline profiles are local nicknames and deterministic offline UUIDs. They do not authenticate a Microsoft account, prove game ownership, grant online multiplayer access or bypass server authentication. Online play requires legitimate Microsoft authentication and the required game entitlement.
+Offline profiles are local nicknames and deterministic offline UUIDs only. They do not authenticate a Microsoft account, establish game ownership, grant online multiplayer access, or bypass server authentication. Online play requires legitimate Microsoft authentication and the required game entitlement.
 
-## Not yet playable
-The installer currently covers common vanilla artifacts and assets. Full Mojang OS/architecture rule resolution, native extraction, ARM64 Java runtime provisioning, JVM classpath and argument generation, graphics bridge, launch orchestration and in-game touch controls are not yet implemented. The PLAY action remains disabled until those components are implemented and tested on an Android device.
+## Runtime status — not yet playable
+The runtime probe looks under the app-private `files/runtime` directory and reports whether the expected ARM64 Java and LWJGL files are present. It is a diagnostic only; it does not install a JRE, load native libraries, create a graphics surface, or launch Minecraft.
 
-## Download efficiency
-Files stream directly to disk. The installer reuses cached files only after checking expected SHA-1 and size, writes temporary files before finalizing them, and caps concurrent transfers at three to reduce RAM pressure. Storage requirements still depend on the selected version and its assets/libraries.
+A complete playable Android port still needs a compatible Android ARM64 JRE, the Android-specific LWJGL/GLFW and input/graphics bridge, native extraction and library-rule handling, JVM invocation integration, and on-device testing. The PLAY action must remain disabled until that pipeline is implemented and verified.
+
+## Build
+Open the project in Android Studio with JDK 17, or run `./gradlew assembleDebug`.
