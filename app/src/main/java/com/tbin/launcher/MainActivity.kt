@@ -6,6 +6,9 @@ import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,6 +52,8 @@ class MainActivity : ComponentActivity() {
             var runtimeMessage by remember { mutableStateOf("Java 21 ARM64 chưa được cài đặt.") }
             var jvmChecking by remember { mutableStateOf(false) }
             var jvmMessage by remember { mutableStateOf("JVM process chưa được kiểm tra trên thiết bị.") }
+            var infoDialog by remember { mutableStateOf<String?>(null) }
+            var settingsDialog by remember { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
                 loading = true
@@ -69,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 onBackground = Color.White, onSurface = Color.White
             )) {
                 Row(Modifier.fillMaxSize().background(Bg).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Column(Modifier.weight(2.1f).fillMaxHeight()) {
+                    Column(Modifier.weight(2.1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
                             Text("TBIN", color = Crimson, fontSize = 28.sp, fontWeight = FontWeight.Black)
                             Text(" Launcher", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -89,13 +94,13 @@ class MainActivity : ComponentActivity() {
                                     loading = false
                                 }
                             }, enabled = !loading) { Icon(Icons.Default.Refresh, "Refresh") }
-                            Icon(Icons.Default.Settings, "Settings", tint = Color.White, modifier = Modifier.padding(10.dp))
+                            IconButton(onClick = { settingsDialog = true }) { Icon(Icons.Default.Settings, "Settings", tint = Color.White) }
                         }
-                        MenuTile(Icons.Default.Info, "Giới thiệu TBIN-LAUNCHER", "Launcher Minecraft Java cho Android")
-                        MenuTile(Icons.Default.Gamepad, "Quản lý điều khiển", "Bố cục cảm ứng sẽ được cấu hình trong game")
-                        MenuTile(Icons.Default.Folder, "Thư mục game", "Dữ liệu lưu trong bộ nhớ riêng ứng dụng")
-                        MenuTile(Icons.Default.Download, "Tải dữ liệu Minecraft", status)
-                        MenuTile(Icons.Default.Terminal, "Nhật ký", "Theo dõi tải xuống và quá trình khởi chạy")
+                        MenuTile(Icons.Default.Info, "Giới thiệu TBIN-LAUNCHER", "Launcher Minecraft Java cho Android", onClick = { infoDialog = "TBIN Launcher\n\nLauncher Minecraft Java dành cho Android. Bản hiện tại đang hoàn thiện engine Android; chưa hỗ trợ khởi chạy thế giới Minecraft." })
+                        MenuTile(Icons.Default.Gamepad, "Quản lý điều khiển", "Bố cục cảm ứng sẽ được cấu hình trong game", onClick = { infoDialog = "QUẢN LÝ ĐIỀU KHIỂN\n\nBố cục cảm ứng sẽ được bật sau khi tích hợp game surface và input bridge. Hiện tại chưa có cấu hình điều khiển trong game." })
+                        MenuTile(Icons.Default.Folder, "Thư mục game", "Dữ liệu lưu trong bộ nhớ riêng ứng dụng", onClick = { infoDialog = "THƯ MỤC GAME\n\nĐường dẫn dữ liệu: ${filesDir.absolutePath}/minecraft\n\nKhông xóa dữ liệu người chơi tự động." })
+                        MenuTile(Icons.Default.Download, "Tải dữ liệu Minecraft", status, onClick = { infoDialog = "TRẠNG THÁI TẢI\n\n$status" })
+                        MenuTile(Icons.Default.Terminal, "Nhật ký", "Theo dõi tải xuống và quá trình khởi chạy", onClick = { infoDialog = "NHẬT KÝ\n\nTrạng thái: $status\n$runtimeMessage\n$jvmMessage" })
                         Button(
                             onClick = {
                                 runtimeInstalling = true
@@ -150,10 +155,10 @@ class MainActivity : ComponentActivity() {
                         ) { Text("M7 DEVICE DIAGNOSTICS", fontSize = 11.sp, letterSpacing = 1.sp) }
                         OutlinedButton(onClick = { startActivity(Intent(this@MainActivity, LaunchReadinessActivity::class.java)) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("M8 LAUNCH READINESS", fontSize = 11.sp, letterSpacing = 1.sp) }
                         Spacer(Modifier.weight(1f))
-                        Text("BUILD 0.5.0 • M7 DEVICE DIAGNOSTICS • ARM64", color = Muted, fontSize = 10.sp)
+                        Text("BUILD 0.6.1 • TOUCH UI FIX • ARM64", color = Muted, fontSize = 10.sp)
                     }
                     VerticalDivider(color = Color(0xFF303030), modifier = Modifier.fillMaxHeight())
-                    Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(8.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(10.dp))
                         Box(Modifier.size(72.dp).background(Panel, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
                             Text(activeProfile?.username?.take(1)?.uppercase() ?: "?", color = Crimson, fontSize = 34.sp, fontWeight = FontWeight.Black)
@@ -229,6 +234,24 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            if (settingsDialog) {
+                AlertDialog(
+                    onDismissRequest = { settingsDialog = false },
+                    title = { Text("CÀI ĐẶT TBIN LAUNCHER") },
+                    text = { Text("Giao diện: Crimson / Dark\nKiến trúc ưu tiên: ARM64\nRuntime: Java 21 ARM64\nDữ liệu game: bộ nhớ riêng ứng dụng\n\nCác tùy chọn nâng cao sẽ được thêm khi engine Minecraft được tích hợp.", color = Muted) },
+                    confirmButton = { TextButton(onClick = { settingsDialog = false }) { Text("ĐÓNG") } },
+                    containerColor = Panel, titleContentColor = Color.White, textContentColor = Color.White
+                )
+            }
+            infoDialog?.let { message ->
+                AlertDialog(
+                    onDismissRequest = { infoDialog = null },
+                    title = { Text("TBIN LAUNCHER") },
+                    text = { Text(message, color = Muted) },
+                    confirmButton = { TextButton(onClick = { infoDialog = null }) { Text("ĐÓNG") } },
+                    containerColor = Panel, titleContentColor = Color.White, textContentColor = Color.White
+                )
+            }
             if (profileDialog) {
                 AlertDialog(
                     onDismissRequest = { profileDialog = false },
@@ -296,9 +319,9 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MenuTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
+private fun MenuTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 9.dp).background(Panel, RoundedCornerShape(12.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().padding(bottom = 9.dp).background(Panel, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = Crimson, modifier = Modifier.size(26.dp))
